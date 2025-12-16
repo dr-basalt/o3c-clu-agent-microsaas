@@ -1,0 +1,55 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: api-micro-saas
+
+resources:
+- deployment.yaml
+- service.yaml
+- ingress.yaml
+
+# Common labels applied to all resources
+commonLabels:
+  app.kubernetes.io/name: api-micro-saas
+  app.kubernetes.io/instance: production
+  app.kubernetes.io/version: "1.0.0"
+  app.kubernetes.io/component: api-gateway
+  app.kubernetes.io/part-of: micro-saas-platform
+
+# Namespace (uncomment if using a specific namespace)
+# namespace: api-micro-saas
+
+# Image transformations
+images:
+- name: ghcr.io/dr-basalt/o3c-clu-agent-microsaas
+  newTag: latest
+
+# ConfigMap and Secret generators
+configMapGenerator:
+- name: api-config
+  literals:
+  - swagger-url=https://api.example.com/swagger.json
+  - target-api-url=https://api.example.com
+
+secretGenerator:
+- name: api-secrets
+  literals:
+  - api-email=demo@o3c.dev
+  - api-password=password123
+  - api-token=""
+
+# Patches for different environments
+patchesStrategicMerge:
+- |-
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: api-micro-saas
+  spec:
+    template:
+      metadata:
+        annotations:
+          prometheus.io/scrape: "true"
+          prometheus.io/port: "3000"
+          prometheus.io/path: "/metrics"

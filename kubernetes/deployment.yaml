@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-micro-saas
+  labels:
+    app: api-micro-saas
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-micro-saas
+  template:
+    metadata:
+      labels:
+        app: api-micro-saas
+        version: v1
+    spec:
+      containers:
+      - name: api-micro-saas
+        image: ghcr.io/dr-basalt/o3c-clu-agent-microsaas:latest
+        ports:
+        - containerPort: 3000
+          name: http
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: "3000"
+        - name: SWAGGER_URL
+          valueFrom:
+            configMapKeyRef:
+              name: api-config
+              key: swagger-url
+        - name: API_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: api-secrets
+              key: api-email
+        - name: API_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: api-secrets
+              key: api-password
+        - name: TARGET_API_URL
+          valueFrom:
+            configMapKeyRef:
+              name: api-config
+              key: target-api-url
+              optional: true
+        - name: API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: api-secrets
+              key: api-token
+              optional: true
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: generated-types
+          mountPath: /app/src/types/generated
+      volumes:
+      - name: generated-types
+        emptyDir: {}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+data:
+  swagger-url: "https://api.example.com/swagger.json"
+  target-api-url: "https://api.example.com"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: api-secrets
+type: Opaque
+stringData:
+  api-email: "demo@o3c.dev"
+  api-password: "password123"
+  api-token: ""
